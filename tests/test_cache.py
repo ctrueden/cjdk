@@ -87,6 +87,24 @@ def test_is_cached(tmp_path):
     assert _cache.is_cached(prefix, url, cache_dir=tmp_path)
 
 
+_URL = "tgz+https://example.com/jdk.tar.gz"
+
+
+def _populate_jdk(cache_dir):
+    keydir = cache_dir / "v1" / "jdks" / _cache._key_for_url(_URL)
+    (keydir / "sub").mkdir(parents=True)
+    (keydir / "sub" / "file.txt").touch()
+    (keydir.parent / (keydir.name + ".url")).write_text(_URL)
+    (keydir.parent / (keydir.name + ".json")).write_text("{}")
+    return keydir
+
+
+def test_cached_directories(tmp_path):
+    assert _cache.cached_directories("jdks", cache_dir=tmp_path) == []
+    keydir = _populate_jdk(tmp_path)
+    assert _cache.cached_directories("jdks", cache_dir=tmp_path) == [keydir]
+
+
 def test_read_metadata(tmp_path):
     keydir = tmp_path / "key"
     md_file = tmp_path / "key.json"

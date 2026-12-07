@@ -28,7 +28,7 @@ from . import _progress, _utils
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
-from ._exceptions import ConfigError, InstallError
+from ._exceptions import CjdkError, ConfigError, InstallError
 
 # Note: Bump this whenever the cache layout changes incompatibly. Content
 # cached under other versions is ignored (but still removed by clear_cache).
@@ -36,6 +36,7 @@ _CACHE_VERSION = "v1"
 
 __all__ = [
     "atomic_file",
+    "cached_directories",
     "is_cached",
     "permanent_directory",
     "read_metadata",
@@ -46,6 +47,23 @@ def is_cached(prefix: str, key_url: str, *, cache_dir: Path) -> bool:
     """Check if content for the given prefix and URL is cached."""
     key = (prefix, _key_for_url(key_url))
     return _key_directory(cache_dir, key).is_dir()
+
+
+def cached_directories(prefix: str, *, cache_dir: Path) -> list[Path]:
+    """
+    Return the key directories currently cached under the given prefix.
+
+    The directories are returned in arbitrary (but deterministic) order.
+    """
+    prefix_dir = _key_directory(Path(cache_dir), (prefix,))
+    try:
+        return sorted(p for p in prefix_dir.iterdir() if p.is_dir())
+    except FileNotFoundError:
+        return []
+    except OSError as e:
+        raise CjdkError(
+            f"Cannot read cache directory {prefix_dir}: {e}"
+        ) from e
 
 
 def read_metadata(keydir: Path) -> dict[str, object] | None:
@@ -271,7 +289,7 @@ def _create_key_tmpdir(
             _utils.rmtree_tempdir(tmpdir)
 
 
-def _key_directory(cache_dir: Path, key: tuple[str, str]) -> Path:
+def _key_directory(cache_dir: Path, key: tuple[str, ...]) -> Path:
     return cache_dir / _CACHE_VERSION / Path(*key)
 
 

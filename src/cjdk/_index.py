@@ -33,6 +33,8 @@ __all__ = [
     "jdk_url",
     "matching_jdk_versions",
     "resolve_jdk_version",
+    "version_matches",
+    "version_sort_key",
 ]
 
 
@@ -256,6 +258,42 @@ def _is_version_compatible_with_spec(
             and version[len(spec) - 1] >= spec[-1]
         )
     return len(version) >= len(spec) and version[: len(spec)] == spec
+
+
+def version_sort_key(vendor: str, version: str) -> tuple[int | str, ...]:
+    """
+    Return a normalized, sortable key for the given vendor's version string.
+
+    The key compares element by element, so that, e.g., "26.0.0" sorts before
+    "26.0.1". The first element of a non-empty key is the major version (or,
+    for some vendors such as graalvm-java17, the vendor's release number).
+
+    Versions that cannot be normalized produce a warning and an empty key,
+    which sorts before every other key.
+    """
+    is_graal = "graalvm" in vendor.lower()
+    try:
+        return _normalize_version(version, remove_prefix_1=not is_graal)
+    except ValueError:
+        warnings.warn(
+            f"Invalid version '{version}' for vendor '{vendor}'; "
+            f"treating it as older than all other versions",
+            stacklevel=2,
+        )
+        return ()
+
+
+def version_matches(vendor: str, version: str, requested: str) -> bool:
+    """
+    Return whether an exact version matches a version expression like "17+".
+    """
+    is_graal = "graalvm" in vendor.lower()
+    try:
+        normver = _normalize_version(version, remove_prefix_1=not is_graal)
+    except ValueError:
+        return False
+    normreq = _normalize_version(requested, remove_prefix_1=not is_graal)
+    return _is_version_compatible_with_spec(normver, normreq)
 
 
 def matching_jdk_versions(index: Index, conf: Configuration) -> list[str]:

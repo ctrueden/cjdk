@@ -220,3 +220,26 @@ def test_list_vendors(tmp_path):
     assert vendors_linux_arm64 == ["adoptium"]
     assert vendors_darwin_amd64 == ["graalvm"]
     assert vendors_nonexistent == []
+
+
+def test_list_jdks_cached(jdk_cache):
+    common = jdk_cache
+    assert _api.list_jdks(**common) == [
+        "adoptium:17.0.3",
+        "zulu:21.0.9",
+        "zulu:25.0.0",
+        "zulu:25.0.1",
+    ]
+    assert _api.list_jdks(jdk="zulu:25", **common) == [
+        "zulu:25.0.0",
+        "zulu:25.0.1",
+    ]
+    assert _api.list_jdks(version="17+", **common) == [
+        "adoptium:17.0.3",
+        "zulu:21.0.9",
+        "zulu:25.0.0",
+        "zulu:25.0.1",
+    ]
+    darwin = dict(common)
+    darwin["os"] = "darwin"
+    assert _api.list_jdks(jdk="zulu", **darwin) == ["zulu:25.0.0"]

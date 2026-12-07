@@ -132,6 +132,11 @@ def list_jdks(  # type: ignore [misc]  # overlap with kwargs
         vendor = vendor or parsed_vendor or None
         version = version or parsed_version or None
 
+    if vendor is None and cached_only:
+        conf = _conf.configure(version=version, **kwargs)
+        jdks = _jdk.cached_jdks(conf, any_vendor=True)
+        return list(dict.fromkeys(str(j) for j in jdks if j.identified))
+
     if vendor is None:
         conf = _conf.configure(**kwargs)
         return [
