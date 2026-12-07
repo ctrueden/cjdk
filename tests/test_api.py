@@ -65,7 +65,7 @@ def test_java_env(tmp_path):
     index_url = f"http://127.0.0.1:{port}/index.json"
     index_dir = (
         tmp_path
-        / "v0"
+        / "v1"
         / _index._INDEX_KEY_PREFIX
         / _cache._key_for_url(index_url)
     )
@@ -85,7 +85,7 @@ def test_java_env(tmp_path):
         )
     jdk_dir = (
         tmp_path
-        / "v0"
+        / "v1"
         / _jdk._JDK_KEY_PREFIX
         / _cache._key_for_url(f"http://127.0.0.1:{port}/jdk.zip")
     )

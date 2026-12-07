@@ -8,8 +8,10 @@ from cjdk import clear_cache
 def test_clear_cache(tmp_path):
     cache_dir = tmp_path / "cache"
     cache_dir.mkdir()
-    (cache_dir / "v0" / "test").mkdir(parents=True)
-    (cache_dir / "v0" / "test" / "file.txt").touch()
+    # Content from older cache layout versions is removed too.
+    for layout in ("v0", "v1"):
+        (cache_dir / layout / "test").mkdir(parents=True)
+        (cache_dir / layout / "test" / "file.txt").touch()
 
     result = clear_cache(cache_dir=cache_dir)
 
