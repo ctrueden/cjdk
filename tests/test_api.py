@@ -10,7 +10,7 @@ import mock_server
 import pytest
 
 from cjdk import _api, _cache, _index, _jdk
-from cjdk._exceptions import InstallError
+from cjdk._exceptions import ConfigError, InstallError
 
 
 def test_cache_jdk():
@@ -243,6 +243,78 @@ def test_list_jdks_cached(jdk_cache):
     darwin = dict(common)
     darwin["os"] = "darwin"
     assert _api.list_jdks(jdk="zulu", **darwin) == ["zulu:25.0.0"]
+
+
+def test_prune_jdks_default(jdk_cache):
+    common = jdk_cache
+
+    dry = _api.prune_jdks(dry_run=True, **common)
+    assert dry == ["zulu:25.0.0"]
+    assert len(_api.list_jdks(**common)) == 4
+
+    removed = _api.prune_jdks(**common)
+    assert removed == ["zulu:25.0.0"]
+    # 21.0.9 (different major) and 25.0.1 (newest) survive.
+    assert _api.list_jdks(jdk="zulu", **common) == [
+        "zulu:21.0.9",
+        "zulu:25.0.1",
+    ]
+    # Other platforms are left alone.
+    darwin = dict(common)
+    darwin["os"] = "darwin"
+    assert _api.list_jdks(jdk="zulu", **darwin) == ["zulu:25.0.0"]
+    assert _api.prune_jdks(**common) == []
+
+
+def test_prune_jdks_across_majors(jdk_cache):
+    common = jdk_cache
+    removed = _api.prune_jdks(per_major=False, **common)
+    assert removed == ["zulu:21.0.9", "zulu:25.0.0"]
+    assert _api.list_jdks(**common) == ["adoptium:17.0.3", "zulu:25.0.1"]
+
+
+def test_prune_jdks_keep_more(jdk_cache):
+    common = jdk_cache
+    removed = _api.prune_jdks(keep=2, per_major=False, **common)
+    assert removed == ["zulu:21.0.9"]
+    # Redundant grouping is harmless.
+    assert _api.prune_jdks(keep=2, **common) == []
+
+
+def test_prune_jdks_keep_zero_exact(jdk_cache):
+    common = jdk_cache
+    removed = _api.prune_jdks(jdk="zulu:25.0.0", keep=0, **common)
+    assert removed == ["zulu:25.0.0"]
+    assert _api.list_jdks(**common) == [
+        "adoptium:17.0.3",
+        "zulu:21.0.9",
+        "zulu:25.0.1",
+    ]
+
+
+def test_prune_jdks_keep_zero_by_vendor(jdk_cache):
+    common = jdk_cache
+    # Grouping options make no difference when keeping none.
+    removed = _api.prune_jdks(vendor="zulu", keep=0, per_major=False, **common)
+    assert removed == ["zulu:21.0.9", "zulu:25.0.0", "zulu:25.0.1"]
+    assert _api.list_jdks(**common) == ["adoptium:17.0.3"]
+
+
+def test_prune_jdks_keep_zero_all(jdk_cache):
+    common = jdk_cache
+    removed = _api.prune_jdks(keep=0, **common)
+    assert removed == [
+        "adoptium:17.0.3",
+        "zulu:21.0.9",
+        "zulu:25.0.0",
+        "zulu:25.0.1",
+    ]
+    assert _api.list_jdks(**common) == []
+
+
+def test_prune_jdks_invalid_keep(jdk_cache):
+    with pytest.raises(ConfigError):
+        _api.prune_jdks(keep=-1, **jdk_cache)
 
 
 def test_cache_directory(tmp_path, monkeypatch):

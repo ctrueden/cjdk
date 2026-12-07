@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import time
 import urllib.parse
@@ -40,6 +41,7 @@ __all__ = [
     "is_cached",
     "permanent_directory",
     "read_metadata",
+    "remove",
 ]
 
 
@@ -78,6 +80,45 @@ def read_metadata(keydir: Path) -> dict[str, object] | None:
     except (OSError, ValueError):
         return None
     return metadata if isinstance(metadata, dict) else None
+
+
+def remove(keydir: Path, *, cache_dir: Path) -> None:
+    """
+    Remove a cached key directory, along with its sibling files.
+
+    The key directory is first atomically moved out of the way, so that a
+    failure while deleting its contents never leaves a partially deleted
+    directory in place of the cached content.
+
+    This should not be called when other processes may be using the cached
+    content.
+    """
+    cache_dir = Path(cache_dir)
+    trash = _trash_directory(cache_dir, keydir)
+    try:
+        trash.parent.mkdir(parents=True, exist_ok=True)
+        keydir.replace(trash)
+    except FileNotFoundError:
+        pass  # Already gone.
+    except OSError as e:
+        raise CjdkError(
+            f"Failed to remove cached directory {keydir} (is it in use?): {e}"
+        ) from e
+
+    for sibling in (_url_file(keydir), _metadata_file(keydir)):
+        try:
+            sibling.unlink(missing_ok=True)
+        except OSError as e:
+            raise CjdkError(f"Failed to delete file {sibling}: {e}") from e
+
+    try:
+        _utils.rmtree_tempdir(trash)
+    except InstallError as e:
+        # The cached content is already gone; only the trash is left over.
+        raise CjdkError(
+            f"Removed {keydir} from the cache, but could not delete its "
+            f"contents from {trash}: {e}"
+        ) from e
 
 
 def _key_for_url(url: str | urllib.parse.ParseResult) -> str:
@@ -295,6 +336,13 @@ def _key_directory(cache_dir: Path, key: tuple[str, ...]) -> Path:
 
 def _key_tmpdir(cache_dir: Path, key: tuple[str, str]) -> Path:
     return cache_dir / _CACHE_VERSION / Path("fetching", *key)
+
+
+def _trash_directory(cache_dir: Path, keydir: Path) -> Path:
+    # Note: The random suffix avoids collisions with leftovers from a previous
+    # removal whose deletion failed.
+    unique = f"{keydir.name}-{os.urandom(4).hex()}"
+    return cache_dir / _CACHE_VERSION / "trash" / keydir.parent.name / unique
 
 
 def _url_file(keydir: Path) -> Path:

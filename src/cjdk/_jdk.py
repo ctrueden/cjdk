@@ -24,7 +24,9 @@ __all__ = [
     "cached_jdks",
     "find_home",
     "install_jdk",
+    "jdks_to_prune",
     "matching_jdks",
+    "remove_cached_jdks",
 ]
 
 
@@ -128,6 +130,58 @@ def cached_jdks(
             continue
         jdks.append(jdk)
     return sorted(jdks, key=_jdk_sort_key)
+
+
+def jdks_to_prune(
+    jdks: list[CachedJdk], *, keep: int = 1, per_major: bool = True
+) -> list[CachedJdk]:
+    """
+    Select obsolete JDKs to prune, keeping the newest of each group.
+
+    Arguments:
+    jdks -- The cached JDKs to consider.
+    keep -- How many of the newest JDKs to keep in each group (0 to prune all).
+    per_major -- If True, group JDKs by vendor and major version; if False,
+                 group by vendor only.
+
+    JDKs whose metadata is unknown cannot be ranked, so they are always pruned.
+    Within a group, the same version installed more than once is ranked by
+    installation time. The returned list preserves the order of the input.
+    """
+    if keep < 0:
+        raise ValueError(f"keep must not be negative, got {keep}")
+
+    groups: dict[tuple[object, ...], list[CachedJdk]] = {}
+    for jdk in jdks:
+        if not jdk.identified:
+            continue
+        group_key: tuple[object, ...] = (jdk.os, jdk.arch, jdk.vendor)
+        if per_major:
+            version_key = _jdk_sort_key(jdk)[1]
+            group_key += (version_key[0] if version_key else None,)
+        groups.setdefault(group_key, []).append(jdk)
+
+    kept = {
+        id(jdk)
+        for members in groups.values()
+        for jdk in sorted(members, key=_jdk_sort_key, reverse=True)[:keep]
+    }
+    return [jdk for jdk in jdks if id(jdk) not in kept]
+
+
+def remove_cached_jdks(
+    conf: Configuration, jdks: list[CachedJdk]
+) -> list[str]:
+    """
+    Remove the given cached JDKs.
+
+    Returns the descriptions of the removed JDKs.
+    """
+    removed = []
+    for jdk in jdks:
+        _cache.remove(jdk.path, cache_dir=conf.cache_dir)
+        removed.append(str(jdk))
+    return removed
 
 
 def _read_cached_jdk(keydir: Path) -> CachedJdk:

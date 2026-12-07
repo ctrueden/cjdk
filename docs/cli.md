@@ -118,6 +118,39 @@ shown was on macOS.)
 
 ## Managing the cache
 
+### `prune`
+
+```{command-output} cjdk prune --help
+```
+
+For example, if `zulu:26.0.0`, `zulu:26.0.1`, and `zulu:21.0.9` are cached,
+only the older Zulu 26 is removed, because the newest of each vendor and major
+version is kept:
+
+```text
+$ cjdk prune
+JDKs to remove:
+  zulu:26.0.0 (installed 2026-11-02T15:04:31+00:00)
+Remove 1 JDK(s)? [y/N]: y
+Removed 1 JDK(s).
+```
+
+Use `--keep` to keep a different number of JDKs per group. With `--keep 0`,
+every matching JDK is removed, so combined with `-j` it removes specific cached
+JDKs. For example, to remove all cached Zulu 26 JDKs:
+
+```text
+$ cjdk -j zulu:26 prune --keep 0
+```
+
+Pruning only looks at the cache, not the JDK index, so it works offline and
+also finds JDKs that the index no longer lists. JDKs cached by cjdk versions
+before 0.6.0 are not seen; use [`clear-cache`](cli-clear-cache) to remove them.
+
+```{eval-rst}
+.. versionadded:: 0.6.0
+```
+
 (cli-clear-cache)=
 
 ### `clear-cache`

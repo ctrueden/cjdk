@@ -43,6 +43,7 @@ __all__ = [
     "java_home",
     "list_jdks",
     "list_vendors",
+    "prune_jdks",
 ]
 
 
@@ -153,6 +154,120 @@ def list_jdks(  # type: ignore [misc]  # overlap with kwargs
 
     conf = _conf.configure(vendor=vendor, version=version, **kwargs)
     return _jdk.matching_jdks(conf, cached_only=cached_only)
+
+
+def prune_jdks(  # type: ignore [misc]  # overlap with kwargs
+    *,
+    vendor: str | None = None,
+    version: str | None = None,
+    keep: int = 1,
+    per_major: bool = True,
+    dry_run: bool = False,
+    **kwargs: Unpack[ConfigKwargs],
+) -> list[str]:
+    """
+    Remove obsolete cached JDKs, keeping only the newest of each group.
+
+    By default, the newest cached version of every (vendor, major version) is
+    kept and older versions are removed. Only cached JDKs are affected; cached
+    files, packages, and the index are left untouched. This should not be
+    called when other processes may be using cjdk or the JDKs installed by
+    cjdk.
+
+    Only the cache is consulted, not the JDK index, so this works offline.
+    JDKs cached by cjdk versions earlier than 0.6.0 are not seen (use
+    `clear_cache` to remove them).
+
+    Parameters
+    ----------
+    vendor : str, optional
+        Limit pruning to this JDK vendor (default: all cached vendors).
+    version : str, optional
+        Limit pruning to versions matching this expression, such as "17+".
+    keep : int, default: 1
+        How many of the newest JDKs to keep in each group. With 0, every
+        matching JDK is removed; combined with `vendor`/`version` (or `jdk`)
+        this removes specific JDKs.
+    per_major : bool, default: True
+        If True, group JDKs by vendor and major version. If False, group by
+        vendor only, so that only the newest `keep` JDKs of each vendor are
+        kept.
+    dry_run : bool, default: False
+        If True, return the JDKs that would be removed, without removing them.
+
+    Other Parameters
+    ----------------
+    jdk : str, optional
+        JDK vendor and version, such as "adoptium:17+". Cannot be specified
+        together with `vendor` or `version`.
+    cache_dir : pathlib.Path or str, optional
+        Override the root cache directory.
+    os : str, optional
+        Operating system for the JDK (default: current operating system).
+    arch : str, optional
+        CPU architecture for the JDK (default: current architecture).
+
+    Returns
+    -------
+    list[str]
+        The JDKs (vendor:version) that were removed (or, if `dry_run`, that
+        would be removed).
+
+    Raises
+    ------
+    ConfigError
+        If configuration is invalid.
+    CjdkError
+        If a cached JDK could not be removed.
+    """
+    to_prune = find_prunable_jdks(
+        vendor=vendor,
+        version=version,
+        keep=keep,
+        per_major=per_major,
+        **kwargs,
+    )
+    if dry_run:
+        return [str(j) for j in to_prune]
+    return remove_cached_jdks(to_prune, **kwargs)
+
+
+def find_prunable_jdks(  # type: ignore [misc]  # overlap with kwargs
+    *,
+    vendor: str | None = None,
+    version: str | None = None,
+    keep: int = 1,
+    per_major: bool = True,
+    **kwargs: Unpack[ConfigKwargs],
+) -> list[_jdk.CachedJdk]:
+    """
+    Return the cached JDKs that prune_jdks() would remove.
+
+    Internal; not part of the public API. Used by the CLI so that it removes
+    exactly the JDKs that the user confirmed.
+    """
+    if not isinstance(keep, int) or keep < 0:
+        raise ConfigError(f"keep must be a non-negative integer, got {keep!r}")
+    jdk = kwargs.pop("jdk", None)
+    if jdk:
+        parsed_vendor, parsed_version = _conf.parse_vendor_version(jdk)
+        vendor = vendor or parsed_vendor or None
+        version = version or parsed_version or None
+
+    conf = _conf.configure(vendor=vendor, version=version, **kwargs)
+    cached = _jdk.cached_jdks(conf, any_vendor=vendor is None)
+    return _jdk.jdks_to_prune(cached, keep=keep, per_major=per_major)
+
+
+def remove_cached_jdks(
+    jdks: list[_jdk.CachedJdk], **kwargs: Unpack[ConfigKwargs]
+) -> list[str]:
+    """
+    Remove the given cached JDKs, returning their descriptions.
+
+    Internal; not part of the public API.
+    """
+    return _jdk.remove_cached_jdks(_conf.configure(**kwargs), jdks)
 
 
 def cache_directory(**kwargs: Unpack[ConfigKwargs]) -> Path:

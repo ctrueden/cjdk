@@ -285,6 +285,84 @@ def cache_package(
     )
 
 
+@click.command(short_help="Prune obsolete cached JDKs.")
+@click.pass_context
+@click.option(
+    "--keep",
+    type=click.IntRange(min=0),
+    default=1,
+    show_default=True,
+    metavar="N",
+    help="How many of the newest JDKs to keep in each group. Use 0 with "
+    "--jdk/-j to remove specific JDKs, e.g. 'cjdk -j zulu:26 prune --keep 0'.",
+)
+@click.option(
+    "--per-major/--across-majors",
+    default=True,
+    help="Group JDKs by vendor and major version (default), or by vendor "
+    "only.",
+)
+@click.option(
+    "--dry-run",
+    "-n",
+    is_flag=True,
+    help="Show what would be removed, without removing anything.",
+)
+@click.option(
+    "--yes",
+    "-y",
+    is_flag=True,
+    help="Do not prompt for confirmation before removing.",
+)
+def prune(
+    ctx: click.Context,
+    keep: int,
+    per_major: bool,
+    dry_run: bool,
+    yes: bool,
+) -> None:
+    """
+    Remove obsolete cached JDKs, keeping only the newest of each.
+
+    By default, the newest cached version of each vendor and major version is
+    kept, and older versions are removed. For example, if both Zulu 26.0.0 and
+    26.0.1 are cached, 26.0.0 is removed.
+
+    Use --keep to keep more (or fewer) of the newest JDKs in each group,
+    --across-majors to group by vendor only, and the common --jdk/-j option to
+    limit pruning to a particular vendor or version. Only cached JDKs are
+    removed; cached files, packages, and the index are left untouched.
+
+    With --keep 0, every matching JDK is removed. Combined with -j this is a
+    precise way to remove specific JDKs (e.g. 'cjdk -j zulu:26 prune --keep
+    0'); with no -j it removes all cached JDKs (but, unlike 'clear-cache',
+    leaves cached files and packages alone).
+
+    Unless --yes is given, you are prompted to confirm before anything is
+    removed.
+
+    When pruning JDKs, ensure that no other processes are using cjdk or the
+    affected JDKs.
+
+    See 'cjdk --help' for the common options.
+    """
+    to_prune = _api.find_prunable_jdks(
+        **ctx.obj, keep=keep, per_major=per_major
+    )
+    if not to_prune:
+        click.echo("Nothing to prune.")
+        return
+    click.echo("JDKs to remove:")
+    for jdk in to_prune:
+        installed = f" (installed {jdk.installed})" if jdk.installed else ""
+        click.echo(f"  {jdk}{installed}")
+    if dry_run:
+        return
+    _confirm(f"Remove {len(to_prune)} JDK(s)?", yes)
+    removed = _api.remove_cached_jdks(to_prune, **ctx.obj)
+    click.echo(f"Removed {len(removed)} JDK(s).")
+
+
 @click.command(short_help="Remove all cached files.")
 @click.pass_context
 @click.option(
@@ -305,7 +383,8 @@ def clear_cache(ctx: click.Context, dry_run: bool, yes: bool) -> None:
 
     This permanently deletes everything in the cache, including content cached
     by earlier versions of cjdk. Subsequent commands will re-download any
-    needed files.
+    needed files. To remove obsolete or specific JDKs while leaving other
+    cached items alone, use 'prune'.
 
     Unless --yes is given, you are prompted to confirm before anything is
     deleted. When not running interactively, --yes is required.
@@ -358,6 +437,7 @@ _cli.add_command(ls)
 _cli.add_command(cache)
 _cli.add_command(cache_file)
 _cli.add_command(cache_package)
+_cli.add_command(prune)
 _cli.add_command(clear_cache)
 
 # Register hidden/deprecated commands, for backwards compatibility.

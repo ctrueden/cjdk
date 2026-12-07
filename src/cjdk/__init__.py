@@ -12,6 +12,7 @@ from ._api import (
     java_home,
     list_jdks,
     list_vendors,
+    prune_jdks,
 )
 from ._exceptions import (
     CjdkError,
@@ -35,4 +36,5 @@ __all__ = [
     "JdkNotFoundError",
     "list_jdks",
     "list_vendors",
+    "prune_jdks",
 ]
