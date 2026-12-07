@@ -12,6 +12,10 @@ See also the section on [versioning](versioning-scheme).
 
 ### Added
 
+- Add `cjdk prune` and `prune_jdks()` to remove obsolete cached JDKs, keeping
+  the newest of each vendor and major version (configurable with `--keep N` and
+  `--per-major`/`--across-majors`). Pass `--keep 0` (with `-j` for precision)
+  to remove specific cached JDKs outright.
 - Cached JDKs now record their vendor, version, OS, and architecture in a
   metadata file next to the JDK directory.
 - Add `cache_directory()` to the Python API.
@@ -28,7 +32,8 @@ See also the section on [versioning](versioning-scheme).
   the index.
 - `cjdk clear-cache` now prompts for confirmation before deleting, or
   `--dry-run` previews. **Scripts must now pass `--yes`**: without it,
-  `clear-cache` fails when stdin is not a terminal.
+  `clear-cache` fails when stdin is not a terminal. `prune` behaves the same
+  way.
 
 ### Removed
 
