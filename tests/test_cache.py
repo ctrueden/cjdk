@@ -85,3 +85,15 @@ def test_is_cached(tmp_path):
     )
 
     assert _cache.is_cached(prefix, url, cache_dir=tmp_path)
+
+
+def test_read_metadata(tmp_path):
+    keydir = tmp_path / "key"
+    md_file = tmp_path / "key.json"
+    assert _cache.read_metadata(keydir) is None
+    md_file.write_text('{"a": 1}')
+    assert _cache.read_metadata(keydir) == {"a": 1}
+    md_file.write_text("[1]")
+    assert _cache.read_metadata(keydir) is None
+    md_file.write_text("{invalid")
+    assert _cache.read_metadata(keydir) is None

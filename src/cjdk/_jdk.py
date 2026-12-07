@@ -10,6 +10,7 @@ Integrates _index, _cache, and _install for JDK operations.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import _cache, _index, _install
@@ -76,8 +77,17 @@ def install_jdk(conf: Configuration) -> Path:
     name = f"JDK {conf.vendor}:{conf.version}"
     url = _index.jdk_url(index, conf)
 
+    metadata = {
+        "vendor": conf.vendor,
+        "version": conf.version,
+        "os": conf.os,
+        "arch": conf.arch,
+        "installed": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
     try:
-        return _install.install_dir(_JDK_KEY_PREFIX, name, url, conf)
+        return _install.install_dir(
+            _JDK_KEY_PREFIX, name, url, conf, metadata=metadata
+        )
     except UnsupportedFormatError as e:
         raise JdkNotFoundError(
             f"Unsupported archive format for {name}: {e}"

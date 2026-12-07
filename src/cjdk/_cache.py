@@ -16,6 +16,7 @@ dependency-injected.
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 import time
 import urllib.parse
@@ -26,7 +27,7 @@ from typing import TYPE_CHECKING
 from . import _progress, _utils
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterator, Mapping
 from ._exceptions import ConfigError, InstallError
 
 # Note: Bump this whenever the cache layout changes incompatibly. Content
@@ -37,6 +38,7 @@ __all__ = [
     "atomic_file",
     "is_cached",
     "permanent_directory",
+    "read_metadata",
 ]
 
 
@@ -44,6 +46,20 @@ def is_cached(prefix: str, key_url: str, *, cache_dir: Path) -> bool:
     """Check if content for the given prefix and URL is cached."""
     key = (prefix, _key_for_url(key_url))
     return _key_directory(cache_dir, key).is_dir()
+
+
+def read_metadata(keydir: Path) -> dict[str, object] | None:
+    """
+    Return the metadata recorded for a cached key directory, if any.
+
+    Returns None if no metadata was recorded or it cannot be read.
+    """
+    try:
+        with open(_metadata_file(keydir), encoding="utf-8") as f:
+            metadata = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return metadata if isinstance(metadata, dict) else None
 
 
 def _key_for_url(url: str | urllib.parse.ParseResult) -> str:
@@ -156,6 +172,7 @@ def permanent_directory(
     *,
     cache_dir: Path,
     timeout_for_fetch_elsewhere: float = 60,
+    metadata: Mapping[str, object] | None = None,
 ) -> Path:
     """
     Retrieve cached directory for key, fetching with fetchfunc if necessary.
@@ -168,6 +185,8 @@ def permanent_directory(
                  destination directory as a pathlib.Path). The function must
                  populate the given directory with the desired cached content.
     cache_dir -- The root cache directory.
+    metadata -- If given, a JSON-serializable mapping to record alongside the
+                directory when it is fetched (see read_metadata()).
     """
     if not isinstance(cache_dir, Path):
         cache_dir = Path(cache_dir)
@@ -186,6 +205,11 @@ def permanent_directory(
             if tmpdir:
                 try:
                     fetchfunc(tmpdir)
+                    if metadata is not None:
+                        # Note: The metadata is written before the directory
+                        # is moved into place, so that every cached directory
+                        # is guaranteed to have its metadata.
+                        _write_metadata(keydir, metadata)
                     _move_in_fetched_directory(keydir, tmpdir)
                     _add_url_file(keydir, key_url)
                 finally:
@@ -255,6 +279,28 @@ def _key_tmpdir(cache_dir: Path, key: tuple[str, str]) -> Path:
     return cache_dir / _CACHE_VERSION / Path("fetching", *key)
 
 
+def _url_file(keydir: Path) -> Path:
+    return keydir.parent / (keydir.name + ".url")
+
+
+def _metadata_file(keydir: Path) -> Path:
+    return keydir.parent / (keydir.name + ".json")
+
+
+def _write_metadata(keydir: Path, metadata: Mapping[str, object]) -> None:
+    target = _metadata_file(keydir)
+    tmp = target.parent / (target.name + ".tmp")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(metadata, f, indent=2, sort_keys=True)
+        tmp.replace(target)
+    except OSError as e:
+        raise InstallError(
+            f"Failed to write metadata file {target}: {e}"
+        ) from e
+
+
 def _move_in_fetched_directory(target: Path, tmpdir: Path) -> None:
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -269,7 +315,7 @@ def _move_in_fetched_directory(target: Path, tmpdir: Path) -> None:
 
 
 def _add_url_file(keydir: Path, key_url: str) -> None:
-    url_file = keydir.parent / (keydir.name + ".url")
+    url_file = _url_file(keydir)
     try:
         with open(url_file, "w") as f:
             f.write(key_url)

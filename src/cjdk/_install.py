@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 from . import _cache, _download
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from ._conf import Configuration
 
@@ -67,6 +67,7 @@ def install_dir(
     conf: Configuration,
     *,
     checkfunc: Callable[[Path], None] | None = None,
+    metadata: Mapping[str, object] | None = None,
 ) -> Path:
     def fetch(destdir: Path) -> None:
         _print_progress_header(conf, name)
@@ -84,6 +85,7 @@ def install_dir(
         fetch,
         cache_dir=conf.cache_dir,
         timeout_for_fetch_elsewhere=300,
+        metadata=metadata,
     )
 
 
