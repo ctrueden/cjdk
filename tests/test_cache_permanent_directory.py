@@ -18,13 +18,13 @@ def test_permanent_directory_uncached(tmp_path):
     def fetch(path):
         (path / "testfile").touch()
         assert path.samefile(
-            tmp_path / "v0" / "fetching" / "p" / _cache._key_for_url(_TEST_URL)
+            tmp_path / "v1" / "fetching" / "p" / _cache._key_for_url(_TEST_URL)
         )
 
     cached = permanent_directory("p", _TEST_URL, fetch, cache_dir=tmp_path)
     assert cached.is_dir()
     assert cached.samefile(
-        tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL)
+        tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL)
     )
     assert (cached / "testfile").is_file()
     assert (cached.parent / (cached.name + ".url")).is_file()
@@ -36,7 +36,7 @@ def test_permanent_directory_cached(tmp_path):
     def fetch(path):
         assert False
 
-    target = tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL)
+    target = tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL)
     target.mkdir(parents=True)
     mtime = target.stat().st_mtime
     cached = permanent_directory("p", _TEST_URL, fetch, cache_dir=tmp_path)
@@ -77,7 +77,7 @@ def test_permanent_directory_fetching_elsewhere_timeout(tmp_path):
         assert False
 
     (
-        tmp_path / "v0" / "fetching" / "p" / _cache._key_for_url(_TEST_URL)
+        tmp_path / "v1" / "fetching" / "p" / _cache._key_for_url(_TEST_URL)
     ).mkdir(parents=True)
 
     with pytest.raises(Exception):

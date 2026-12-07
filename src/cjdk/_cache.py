@@ -29,6 +29,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 from ._exceptions import ConfigError, InstallError
 
+# Note: Bump this whenever the cache layout changes incompatibly. Content
+# cached under other versions is ignored (but still removed by clear_cache).
+_CACHE_VERSION = "v1"
+
 __all__ = [
     "atomic_file",
     "is_cached",
@@ -244,11 +248,11 @@ def _create_key_tmpdir(
 
 
 def _key_directory(cache_dir: Path, key: tuple[str, str]) -> Path:
-    return cache_dir / "v0" / Path(*key)
+    return cache_dir / _CACHE_VERSION / Path(*key)
 
 
 def _key_tmpdir(cache_dir: Path, key: tuple[str, str]) -> Path:
-    return cache_dir / "v0" / Path("fetching", *key)
+    return cache_dir / _CACHE_VERSION / Path("fetching", *key)
 
 
 def _move_in_fetched_directory(target: Path, tmpdir: Path) -> None:

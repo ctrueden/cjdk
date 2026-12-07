@@ -118,7 +118,7 @@ def test_cached_index_path(tmp_path):
         url = server.url("/index.json")
         expected_path = (
             tmp_path
-            / "v0"
+            / "v1"
             / _index._INDEX_KEY_PREFIX
             / _cache._key_for_url(url)
             / _index._INDEX_FILENAME

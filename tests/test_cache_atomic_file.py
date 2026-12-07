@@ -20,7 +20,7 @@ def test_atomic_file_uncached(tmp_path):
         path.touch()
         assert path.samefile(
             tmp_path
-            / "v0"
+            / "v1"
             / "fetching"
             / "p"
             / _cache._key_for_url(_TEST_URL)
@@ -32,7 +32,7 @@ def test_atomic_file_uncached(tmp_path):
     )
     assert cached.is_file()
     assert cached.samefile(
-        tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL) / "testfile"
+        tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL) / "testfile"
     )
     assert (cached.parent.parent / (cached.parent.name + ".url")).is_file()
     with open(cached.parent.parent / (cached.parent.name + ".url")) as f:
@@ -43,7 +43,7 @@ def test_atomic_file_cached(tmp_path):
     def fetch(path):
         assert False
 
-    keydir = tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL)
+    keydir = tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL)
     keydir.mkdir(parents=True)
     (keydir / "testfile").touch()
     mtime = (keydir / "testfile").stat().st_mtime
@@ -62,7 +62,7 @@ def test_atomic_file_expired(tmp_path):
         path.touch()
         assert path.samefile(
             tmp_path
-            / "v0"
+            / "v1"
             / "fetching"
             / "p"
             / _cache._key_for_url(_TEST_URL)
@@ -71,7 +71,7 @@ def test_atomic_file_expired(tmp_path):
         nonlocal new_mtime
         new_mtime = path.stat().st_mtime
 
-    keydir = tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL)
+    keydir = tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL)
     keydir.mkdir(parents=True)
     (keydir / "testfile").touch()
     old_mtime = (keydir / "testfile").stat().st_mtime
@@ -93,7 +93,7 @@ def test_atomic_file_fetching_elsewhere(tmp_path):
     def fetch(path):
         assert False
 
-    keydir = tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL)
+    keydir = tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL)
     keydir.mkdir(parents=True)
     (keydir / "testfile").touch()
 
@@ -127,7 +127,7 @@ def test_atomic_file_fetching_elsewhere_timeout(tmp_path):
         assert False
 
     (
-        tmp_path / "v0" / "fetching" / "p" / _cache._key_for_url(_TEST_URL)
+        tmp_path / "v1" / "fetching" / "p" / _cache._key_for_url(_TEST_URL)
     ).mkdir(parents=True)
 
     with pytest.raises(Exception):
@@ -151,7 +151,7 @@ def test_atomic_file_open_elsewhere(tmp_path):
         with open(path, "w") as f:
             f.write("new")
 
-    keydir = tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL)
+    keydir = tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL)
     keydir.mkdir(parents=True)
     (keydir / "testfile").touch()
 
@@ -187,7 +187,7 @@ def test_atomic_file_open_elsewhere_timeout(tmp_path):
             nonlocal fetch_ran
             fetch_ran = True
 
-    keydir = tmp_path / "v0" / "p" / _cache._key_for_url(_TEST_URL)
+    keydir = tmp_path / "v1" / "p" / _cache._key_for_url(_TEST_URL)
     keydir.mkdir(parents=True)
     (keydir / "testfile").touch()
 

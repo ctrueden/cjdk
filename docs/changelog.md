@@ -14,6 +14,9 @@ See also the section on [versioning](versioning-scheme).
 
 - `list_vendors()` and `ls-vendors` now filter vendors by OS and architecture,
   defaulting to the current platform.
+- The cache directory layout version is bumped from `v0` to `v1`. JDKs, files,
+  and packages cached by earlier versions of cjdk are ignored and will be
+  downloaded again when needed. `clear-cache` still removes the old content.
 
 ### Removed
 

@@ -33,7 +33,7 @@ def test_install_file(tmp_path):
 
     assert cachedpath.name == "cachedfile"
     assert cachedpath.parent.parent.samefile(
-        tmp_path / "cache" / "v0" / "testprefix"
+        tmp_path / "cache" / "v1" / "testprefix"
     )
     check(cachedpath)
 
@@ -81,7 +81,7 @@ def test_install_dir(tmp_path):
         )
 
     assert (cacheddir / "testfile").is_file()
-    assert cacheddir.parent.samefile(tmp_path / "cache" / "v0" / "testprefix")
+    assert cacheddir.parent.samefile(tmp_path / "cache" / "v1" / "testprefix")
 
     def check_not_called(filepath):
         assert False

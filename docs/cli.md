@@ -80,7 +80,7 @@ installing it if necessary:
 
 ```text
 $ cjdk --jdk temurin-jre:17.0.3 java-home
-/Users/mark/Library/Caches/cjdk/v0/jdks/0f77e52f812d326e1137d7a22b81d6c328679c68/jdk-17.0.3+7-jre/Contents/Home
+/Users/mark/Library/Caches/cjdk/v1/jdks/0f77e52f812d326e1137d7a22b81d6c328679c68/jdk-17.0.3+7-jre/Contents/Home
 ```
 
 (The output will depend on your operating system and configuration; the example
