@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from ._conf import ConfigKwargs
 
 __all__ = [
+    "cache_directory",
     "cache_file",
     "cache_jdk",
     "cache_package",
@@ -152,6 +153,23 @@ def list_jdks(  # type: ignore [misc]  # overlap with kwargs
 
     conf = _conf.configure(vendor=vendor, version=version, **kwargs)
     return _jdk.matching_jdks(conf, cached_only=cached_only)
+
+
+def cache_directory(**kwargs: Unpack[ConfigKwargs]) -> Path:
+    """
+    Return the configured root cache directory.
+
+    Other Parameters
+    ----------------
+    cache_dir : pathlib.Path or str, optional
+        Override the root cache directory.
+
+    Returns
+    -------
+    pathlib.Path
+        The root cache directory.
+    """
+    return _conf.configure(**kwargs).cache_dir
 
 
 def clear_cache(**kwargs: Unpack[ConfigKwargs]) -> Path:

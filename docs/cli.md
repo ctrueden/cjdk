@@ -127,4 +127,7 @@ shown was on macOS.)
 
 ```{eval-rst}
 .. versionadded:: 0.5.0
+.. versionchanged:: 0.6.0
+   Now prompts for confirmation before deleting. Pass ``--yes`` to skip the
+   prompt, or ``--dry-run`` to preview.
 ```

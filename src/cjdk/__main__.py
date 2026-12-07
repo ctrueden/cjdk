@@ -287,20 +287,67 @@ def cache_package(
 
 @click.command(short_help="Remove all cached files.")
 @click.pass_context
-def clear_cache(ctx: click.Context) -> None:
+@click.option(
+    "--dry-run",
+    "-n",
+    is_flag=True,
+    help="Show what would be removed, without removing anything.",
+)
+@click.option(
+    "--yes",
+    "-y",
+    is_flag=True,
+    help="Do not prompt for confirmation before removing.",
+)
+def clear_cache(ctx: click.Context, dry_run: bool, yes: bool) -> None:
     """
     Remove all cached JDKs, files, and packages from the cache directory.
 
-    This permanently deletes everything in the cache. Subsequent commands will
-    re-download any needed files.
+    This permanently deletes everything in the cache, including content cached
+    by earlier versions of cjdk. Subsequent commands will re-download any
+    needed files.
+
+    Unless --yes is given, you are prompted to confirm before anything is
+    deleted. When not running interactively, --yes is required.
 
     When clearing the cache, ensure that no other processes are using cjdk or
     the JDKs, files, or packages installed by cjdk.
 
     See 'cjdk --help' for the common options (only --cache-dir is relevant).
     """
+    cache_dir = _api.cache_directory(**ctx.obj)
+    if not cache_dir.exists():
+        click.echo(f"Cache directory does not exist: {cache_dir}")
+        return
+    if dry_run:
+        click.echo(f"Would remove entire cache directory: {cache_dir}")
+        return
+    if not yes:
+        click.echo("This will permanently remove the entire cache directory:")
+        click.echo(f"  {cache_dir}")
+    _confirm("Proceed?", yes)
     cleared = _api.clear_cache(**ctx.obj)
     click.echo(f"Cleared cache: {cleared}")
+
+
+def _confirm(prompt: str, yes: bool) -> None:
+    """
+    Ask the user to confirm, aborting if they decline.
+
+    Without --yes, a confirmation is required, so this fails when stdin is not
+    a terminal (rather than silently proceeding or hanging).
+    """
+    if yes:
+        return
+    if not _stdin_is_interactive():
+        raise click.UsageError(
+            "Refusing to remove anything without --yes in non-interactive mode."
+        )
+    click.confirm(prompt, abort=True)
+
+
+def _stdin_is_interactive() -> bool:
+    return sys.stdin.isatty()
 
 
 # Register current commands.
