@@ -300,3 +300,29 @@ def test_matching_jdk_versions_empty():
         cache_dir=Path("/tmp"),
     )
     assert _index.matching_jdk_versions(index, conf) == []
+
+
+def test_version_sort_key():
+    f = _index.version_sort_key
+    assert f("zulu", "26.0.1") == (26, 0, 1)
+    assert f("zulu", "26.0.0") < f("zulu", "26.0.1") < f("zulu", "26.0.1.1")
+    assert f("adoptium", "1.8.0-292") == (8, 0, 292)
+    # GraalVM versions are not JDK versions, so a leading 1 is kept.
+    assert f("graalvm-community", "1.0.0") == (1, 0, 0)
+    with pytest.warns(UserWarning, match="Invalid version"):
+        assert f("zulu", "26.0.x") == ()
+    with pytest.warns(UserWarning):
+        assert f("zulu", "26.0.x") < f("zulu", "1.0")
+
+
+def test_version_matches():
+    f = _index.version_matches
+    assert f("zulu", "26.0.1", "")
+    assert f("zulu", "26.0.1", "26")
+    assert f("zulu", "26.0.1", "26.0.1")
+    assert not f("zulu", "26.0.1", "26.0.2")
+    assert f("zulu", "26.0.1", "21+")
+    assert not f("zulu", "21.0.1", "26+")
+    assert f("adoptium", "1.8.0-292", "8")
+    assert not f("graalvm-community", "1.0.0", "0")
+    assert not f("zulu", "26.0.x", "26")

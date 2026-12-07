@@ -10,6 +10,7 @@ Integrates _index, _cache, and _install for JDK operations.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -18,7 +19,9 @@ from ._conf import Configuration
 from ._exceptions import InstallError, JdkNotFoundError, UnsupportedFormatError
 
 __all__ = [
+    "CachedJdk",
     "available_vendors",
+    "cached_jdks",
     "find_home",
     "install_jdk",
     "matching_jdks",
@@ -26,6 +29,32 @@ __all__ = [
 
 
 _JDK_KEY_PREFIX = "jdks"
+
+
+@dataclass(frozen=True)
+class CachedJdk:
+    """
+    A JDK in the cache, as described by the metadata recorded at install time.
+
+    The vendor, version, os, and arch are None if the metadata is missing or
+    invalid (which should not happen unless the cache was tampered with).
+    """
+
+    path: Path
+    vendor: str | None = None
+    version: str | None = None
+    os: str | None = None
+    arch: str | None = None
+    installed: str = ""  # ISO 8601 timestamp
+
+    @property
+    def identified(self) -> bool:
+        return None not in (self.vendor, self.version, self.os, self.arch)
+
+    def __str__(self) -> str:
+        if self.identified:
+            return f"{self.vendor}:{self.version}"
+        return f"<unknown JDK at {self.path}>"
 
 
 def available_vendors(conf: Configuration) -> set[str]:
@@ -51,21 +80,75 @@ def matching_jdks(conf: Configuration, cached_only: bool = True) -> list[str]:
     """
     Return JDKs matching the configuration, optionally filtered to cached only.
     """
+    if cached_only:
+        # Note: The same vendor:version may be cached more than once, if the
+        # index started pointing to a different build of the same version.
+        jdks = (str(j) for j in cached_jdks(conf) if j.identified)
+        return list(dict.fromkeys(jdks))
+
     index = _index.jdk_index(conf)
     versions = _index.matching_jdk_versions(index, conf)
-
-    if cached_only:
-        versions = [
-            v
-            for v in versions
-            if _cache.is_cached(
-                _JDK_KEY_PREFIX,
-                _index.jdk_url(index, conf, v),
-                cache_dir=conf.cache_dir,
-            )
-        ]
-
     return [f"{conf.vendor}:{v}" for v in versions]
+
+
+def cached_jdks(
+    conf: Configuration, *, any_vendor: bool = False
+) -> list[CachedJdk]:
+    """
+    Return the cached JDKs matching the configuration.
+
+    Only the cache itself is consulted (not the index), so this works offline
+    and also finds JDKs that the index no longer lists.
+
+    Arguments:
+    conf -- Configuration (uses cache_dir, os, arch, vendor, and version)
+    any_vendor -- If True, ignore conf.vendor and match JDKs of every vendor.
+                  In that case, unless conf.version is set, the result also
+                  includes any JDKs whose metadata is unknown.
+
+    The JDKs are sorted by vendor, then from oldest to newest.
+    """
+    jdks = []
+    for keydir in _cache.cached_directories(
+        _JDK_KEY_PREFIX, cache_dir=conf.cache_dir
+    ):
+        jdk = _read_cached_jdk(keydir)
+        if not jdk.identified:
+            if any_vendor and not conf.version:
+                jdks.append(jdk)
+            continue
+        assert jdk.vendor is not None and jdk.version is not None
+        if (jdk.os, jdk.arch) != (conf.os, conf.arch):
+            continue
+        if not any_vendor and jdk.vendor != conf.vendor:
+            continue
+        if conf.version and not _index.version_matches(
+            jdk.vendor, jdk.version, conf.version
+        ):
+            continue
+        jdks.append(jdk)
+    return sorted(jdks, key=_jdk_sort_key)
+
+
+def _read_cached_jdk(keydir: Path) -> CachedJdk:
+    metadata = _cache.read_metadata(keydir) or {}
+    fields = {}
+    for name in ("vendor", "version", "os", "arch", "installed"):
+        value = metadata.get(name)
+        if isinstance(value, str):
+            fields[name] = value
+    return CachedJdk(path=keydir, **fields)
+
+
+def _jdk_sort_key(
+    jdk: CachedJdk,
+) -> tuple[str, tuple[int | str, ...], str]:
+    if not jdk.identified:
+        # Sort unknown JDKs last; they have no version to compare.
+        return ("\uffff", (), str(jdk.path))
+    assert jdk.vendor is not None and jdk.version is not None
+    version_key = _index.version_sort_key(jdk.vendor, jdk.version)
+    return (jdk.vendor, version_key, jdk.installed)
 
 
 def install_jdk(conf: Configuration) -> Path:

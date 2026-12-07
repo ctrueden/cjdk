@@ -112,8 +112,10 @@ def _start(
                 },
             )
 
+        # Note: The file endpoint may be a route pattern such as
+        # "/jdks/<name>", in which case every matching path serves file_data.
         @app.route(file_endpoint)
-        def file() -> flask.Response:
+        def file(**_route_args: str) -> flask.Response:
             return flask.Response(
                 file_data,
                 content_type="application/octet-stream",
