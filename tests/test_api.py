@@ -58,6 +58,17 @@ def test_java_home(tmp_path):
     assert (home / "bin").is_dir()
     assert (home / "bin" / "java").is_file()
 
+    # The JDK's coordinates are recorded alongside it in the cache.
+    metadata = _cache.read_metadata(home)
+    assert metadata is not None
+    assert metadata.pop("installed")
+    assert metadata == {
+        "vendor": "adoptium",
+        "version": "17",
+        "os": "linux",
+        "arch": "amd64",
+    }
+
 
 def test_java_env(tmp_path):
     # Pretend cache (= tmp_path) is pre-populated

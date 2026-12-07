@@ -10,6 +10,11 @@ See also the section on [versioning](versioning-scheme).
 
 ## [Unreleased]
 
+### Added
+
+- Cached JDKs now record their vendor, version, OS, and architecture in a
+  metadata file next to the JDK directory.
+
 ### Changed
 
 - `list_vendors()` and `ls-vendors` now filter vendors by OS and architecture,

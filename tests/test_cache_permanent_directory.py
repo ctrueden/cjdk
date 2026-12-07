@@ -30,6 +30,26 @@ def test_permanent_directory_uncached(tmp_path):
     assert (cached.parent / (cached.name + ".url")).is_file()
     with open(cached.parent / (cached.name + ".url")) as f:
         assert f.read() == _TEST_URL
+    assert _cache.read_metadata(cached) is None
+
+
+def test_permanent_directory_metadata(tmp_path, monkeypatch):
+    def fetch(path):
+        (path / "testfile").touch()
+
+    move_in = _cache._move_in_fetched_directory
+
+    def checked_move_in(target, tmpdir):
+        # The metadata is in place before the directory is.
+        assert _cache.read_metadata(target) == {"a": "b"}
+        assert not target.exists()
+        move_in(target, tmpdir)
+
+    monkeypatch.setattr(_cache, "_move_in_fetched_directory", checked_move_in)
+    cached = permanent_directory(
+        "p", _TEST_URL, fetch, cache_dir=tmp_path, metadata={"a": "b"}
+    )
+    assert _cache.read_metadata(cached) == {"a": "b"}
 
 
 def test_permanent_directory_cached(tmp_path):
