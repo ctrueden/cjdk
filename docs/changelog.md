@@ -14,6 +14,7 @@ See also the section on [versioning](versioning-scheme).
 
 - Cached JDKs now record their vendor, version, OS, and architecture in a
   metadata file next to the JDK directory.
+- Add `cache_directory()` to the Python API.
 
 ### Changed
 
@@ -25,6 +26,9 @@ See also the section on [versioning](versioning-scheme).
 - `ls` (and `list_jdks()` with `cached_only=True`) now lists cached JDKs from
   the cache itself, so it works offline and includes JDKs that are no longer in
   the index.
+- `cjdk clear-cache` now prompts for confirmation before deleting, or
+  `--dry-run` previews. **Scripts must now pass `--yes`**: without it,
+  `clear-cache` fails when stdin is not a terminal.
 
 ### Removed
 

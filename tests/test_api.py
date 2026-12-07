@@ -243,3 +243,10 @@ def test_list_jdks_cached(jdk_cache):
     darwin = dict(common)
     darwin["os"] = "darwin"
     assert _api.list_jdks(jdk="zulu", **darwin) == ["zulu:25.0.0"]
+
+
+def test_cache_directory(tmp_path, monkeypatch):
+    assert _api.cache_directory(cache_dir=tmp_path) == tmp_path
+    assert _api.cache_directory(cache_dir=str(tmp_path)) == tmp_path
+    monkeypatch.setenv("CJDK_CACHE_DIR", str(tmp_path / "env"))
+    assert _api.cache_directory() == tmp_path / "env"
